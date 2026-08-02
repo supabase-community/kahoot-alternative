@@ -1,5 +1,4 @@
 import { Participant, supabase } from '@/types/types'
-import { on } from 'events'
 import { FormEvent, useEffect, useState } from 'react'
 
 export default function Lobby({
@@ -87,11 +86,11 @@ function Register({
 }) {
   const onFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    setSending(true)
 
-    if (!nickname) {
+    if (!nickname.trim()) {
       return
     }
+    setSending(true)
     const { data: participant, error } = await supabase
       .from('participants')
       .insert({ nickname, game_id: gameId })
@@ -99,6 +98,24 @@ function Register({
       .single()
 
     if (error) {
+      // 23505 = this user already joined this game (e.g. a second tab).
+      // Resume the existing registration instead of surfacing a raw DB error.
+      if (error.code === '23505') {
+        const { data: sessionData } = await supabase.auth.getSession()
+        const userId = sessionData.session?.user.id
+        if (userId) {
+          const { data: existing } = await supabase
+            .from('participants')
+            .select()
+            .eq('game_id', gameId)
+            .eq('user_id', userId)
+            .maybeSingle()
+          if (existing) {
+            onRegisterCompleted(existing)
+            return
+          }
+        }
+      }
       setSending(false)
 
       return alert(error.message)
