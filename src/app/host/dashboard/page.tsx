@@ -43,7 +43,16 @@ export default function Home() {
     }
 
     const gameId = data.id
-    window.open(`/host/game/${gameId}`, '_blank', 'noopener,noreferrer')
+    // window.open returns null when popups are blocked — fall back to
+    // navigating in place so the host is never silently stranded.
+    const opened = window.open(
+      `/host/game/${gameId}`,
+      '_blank',
+      'noopener,noreferrer'
+    )
+    if (!opened) {
+      window.location.href = `/host/game/${gameId}`
+    }
   }
 
   return (

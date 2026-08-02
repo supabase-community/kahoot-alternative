@@ -34,7 +34,7 @@ export default function Home({
   const [quizSet, setQuizSet] = useState<QuizSet>()
 
   useEffect(() => {
-    const getQuestions = async () => {
+    const getQuestions = async (attempt = 0) => {
       const { data: gameData, error: gameError } = await supabase
         .from('games')
         .select()
@@ -56,7 +56,13 @@ export default function Home({
         .single()
       if (error) {
         console.error(error.message)
-        getQuestions()
+        // retry with a delay and a cap — an immediate unbounded retry here
+        // can flood the API with hundreds of requests per second
+        if (attempt < 5) {
+          setTimeout(() => getQuestions(attempt + 1), 1000)
+        } else {
+          alert('Failed to load questions — please reload the page')
+        }
         return
       }
       setQuizSet(data)
@@ -121,6 +127,24 @@ export default function Home({
 
     getQuestions()
     setGameListner()
+
+    // Realtime events can be missed (dropped websocket, tab reload races).
+    // Poll the game row as a fallback so the host screen never goes stale.
+    const pollInterval = setInterval(async () => {
+      const { data } = await supabase
+        .from('games')
+        .select()
+        .eq('id', gameId)
+        .single()
+      if (data) {
+        setCurrentQuestionSequence(data.current_question_sequence)
+        setCurrentScreen(data.phase as AdminScreens)
+      }
+    }, 5000)
+
+    return () => {
+      clearInterval(pollInterval)
+    }
   }, [gameId])
 
   const [currentQuestionSequence, setCurrentQuestionSequence] = useState(0)
@@ -130,18 +154,19 @@ export default function Home({
       {currentScreen == AdminScreens.lobby && (
         <Lobby participants={participants} gameId={gameId}></Lobby>
       )}
-      {currentScreen == AdminScreens.quiz && (
-        <Quiz
-          question={quizSet!.questions![currentQuestionSequence]}
-          questionCount={quizSet!.questions!.length}
-          gameId={gameId}
-          participants={participants}
-        ></Quiz>
-      )}
-      {currentScreen == AdminScreens.result && (
+      {currentScreen == AdminScreens.quiz &&
+        quizSet?.questions?.[currentQuestionSequence] && (
+          <Quiz
+            question={quizSet.questions[currentQuestionSequence]}
+            questionCount={quizSet.questions.length}
+            gameId={gameId}
+            participants={participants}
+          ></Quiz>
+        )}
+      {currentScreen == AdminScreens.result && quizSet && (
         <Results
-          participants={participants!}
-          quizSet={quizSet!}
+          participants={participants}
+          quizSet={quizSet}
           gameId={gameId}
         ></Results>
       )}

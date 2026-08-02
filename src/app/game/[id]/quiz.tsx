@@ -23,6 +23,16 @@ export default function Quiz({
   useEffect(() => {
     setChosenChoice(null)
     setHasShownChoices(false)
+
+    // The visual countdown relies on requestAnimationFrame, which browsers
+    // pause for backgrounded tabs/apps — this wall-clock fallback makes sure
+    // the choices always appear on time.
+    const showChoicesFallback = setTimeout(() => {
+      setHasShownChoices(true)
+      setQuestionStartTime(Date.now())
+    }, TIME_TIL_CHOICE_REVEAL)
+
+    return () => clearTimeout(showChoicesFallback)
   }, [question.id])
 
   const answer = async (choice: Choice) => {
@@ -151,7 +161,18 @@ export default function Quiz({
         </div>
       )}
 
-      {isAnswerRevealed && (
+      {isAnswerRevealed && !chosenChoice && (
+        <div className="flex-grow flex justify-center items-center flex-col">
+          <h2 className="text-white text-2xl text-center pb-2">
+            Time&apos;s up — no answer recorded
+          </h2>
+          <div className="text-white rounded-full py-3 px-5 bg-gray-500 text-3xl leading-none">
+            –
+          </div>
+        </div>
+      )}
+
+      {isAnswerRevealed && chosenChoice && (
         <div className="flex-grow flex justify-center items-center flex-col">
           <h2 className="text-white text-2xl text-center pb-2">
             {chosenChoice?.is_correct ? 'Correct' : 'Incorrect'}

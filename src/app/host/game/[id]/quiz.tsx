@@ -1,4 +1,4 @@
-import { TIME_TIL_CHOICE_REVEAL } from '@/constants'
+import { QUESTION_ANSWER_TIME, TIME_TIL_CHOICE_REVEAL } from '@/constants'
 import { Answer, Participant, Question, supabase } from '@/types/types'
 import { useEffect, useRef, useState } from 'react'
 import { CountdownCircleTimer } from 'react-countdown-circle-timer'
@@ -59,9 +59,16 @@ export default function Quiz({
     setHasShownChoices(false)
     setAnswers([])
 
-    setTimeout(() => {
+    const revealTimeout = setTimeout(() => {
       setHasShownChoices(true)
     }, TIME_TIL_CHOICE_REVEAL)
+
+    // The visual countdown uses requestAnimationFrame, which browsers pause
+    // for background tabs — if the host tab loses focus the game would stall.
+    // This wall-clock fallback guarantees the answer is revealed on time.
+    const timeUpFallback = setTimeout(() => {
+      onTimeUp()
+    }, TIME_TIL_CHOICE_REVEAL + QUESTION_ANSWER_TIME + 1000)
 
     const channel = supabase
       .channel('answers')
@@ -74,12 +81,20 @@ export default function Quiz({
           filter: `question_id=eq.${question.id}`,
         },
         (payload) => {
+          const answer = payload.new as Answer
+          // The answers table has no game_id, so the filter above matches
+          // answers from any game running the same quiz. Only count answers
+          // from this game's participants.
+          if (!participants.some((p) => p.id === answer.participant_id)) {
+            return
+          }
+
           setAnswers((currentAnswers) => {
-            return [...currentAnswers, payload.new as Answer]
+            return [...currentAnswers, answer]
           })
 
           if (
-            (answerStateRef.current?.length ?? 0) + 1 ===
+            (answerStateRef.current?.length ?? 0) + 1 >=
             participants.length
           ) {
             onTimeUp()
@@ -89,9 +104,12 @@ export default function Quiz({
       .subscribe()
 
     return () => {
+      clearTimeout(revealTimeout)
+      clearTimeout(timeUpFallback)
       supabase.removeChannel(channel)
     }
-  }, [question.id])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question.id, participants])
 
   return (
     <div className="h-screen flex flex-col items-stretch bg-slate-900 relative">
@@ -121,7 +139,7 @@ export default function Quiz({
                   onTimeUp()
                 }}
                 isPlaying
-                duration={20}
+                duration={QUESTION_ANSWER_TIME / 1000}
                 colors={['#004777', '#F7B801', '#A30000', '#A30000']}
                 colorsTime={[7, 5, 2, 0]}
               >

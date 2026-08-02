@@ -51,14 +51,20 @@ export default function Home({
     getQuestions(game.quiz_set_id)
   }
 
-  const getQuestions = async (quizSetId: string) => {
+  const getQuestions = async (quizSetId: string, attempt = 0) => {
     const { data, error } = await supabase
       .from('questions')
       .select(`*, choices(*)`)
       .eq('quiz_set_id', quizSetId)
       .order('order', { ascending: true })
     if (error) {
-      getQuestions(quizSetId)
+      // retry with a delay and a cap — an immediate unbounded retry here
+      // can flood the API with hundreds of requests per second
+      if (attempt < 5) {
+        setTimeout(() => getQuestions(quizSetId, attempt + 1), 1000)
+      } else {
+        alert('Failed to load questions — please reload the page')
+      }
       return
     }
     setQuestions(data)
@@ -95,9 +101,19 @@ export default function Home({
     }
 
     const gameChannel = setGameListner()
+
+    // Realtime events can be missed (dropped websocket, backgrounded mobile
+    // tab). Poll the game row as a fallback so nobody gets stuck on a stale
+    // screen.
+    const pollInterval = setInterval(() => {
+      if (stateRef.current) getGame()
+    }, 5000)
+
     return () => {
       supabase.removeChannel(gameChannel)
+      clearInterval(pollInterval)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId])
 
   return (
@@ -108,14 +124,17 @@ export default function Home({
           gameId={gameId}
         ></Lobby>
       )}
-      {currentScreen == Screens.quiz && questions && (
-        <Quiz
-          question={questions![currentQuestionSequence]}
-          questionCount={questions!.length}
-          participantId={participant!.id}
-          isAnswerRevealed={isAnswerRevealed}
-        ></Quiz>
-      )}
+      {currentScreen == Screens.quiz &&
+        questions &&
+        participant &&
+        questions[currentQuestionSequence] && (
+          <Quiz
+            question={questions[currentQuestionSequence]}
+            questionCount={questions.length}
+            participantId={participant.id}
+            isAnswerRevealed={isAnswerRevealed}
+          ></Quiz>
+        )}
       {currentScreen == Screens.results && (
         <Results participant={participant!}></Results>
       )}
