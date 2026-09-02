@@ -2,17 +2,15 @@ import createMDX from '@next/mdx'
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    serverComponentsExternalPackages: ['ioredis', 'mysql2'],
+  },
   pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
   async redirects() {
     return [
       {
         source: '/',
-        destination: '/host/dashboard',
-        permanent: true,
-      },
-      {
-        source: '/host',
-        destination: '/host/dashboard',
+        destination: '/host',
         permanent: true,
       },
     ]

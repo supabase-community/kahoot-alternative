@@ -2,12 +2,16 @@
 
 # dependencies
 /node_modules
+/.worktrees/
+/.superpowers/
+/media/
 /.pnp
 .pnp.js
 .yarn/install-state.gz
 
 # testing
 /coverage
+/test-results/
 
 # next.js
 /.next/

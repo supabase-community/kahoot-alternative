@@ -3,16 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "tsx watch server.ts",
     "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "start": "tsx server.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:migrate": "tsx src/server/migrations.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@mdx-js/loader": "^3.0.1",
     "@mdx-js/react": "^3.0.1",
     "@next/mdx": "^14.2.5",
-    "@supabase/supabase-js": "^2.42.0",
     "@types/mdx": "^2.0.13",
     "next": "14.2.15",
     "next-qrcode": "^2.5.1",
@@ -20,7 +22,16 @@
     "react-confetti": "^6.1.0",
     "react-countdown-circle-timer": "^3.2.1",
     "react-dom": "^18",
-    "react-use": "^17.5.0"
+    "react-use": "^17.5.0",
+    "zod": "^4.5.4",
+    "dotenv": "^16.4.5",
+    "@hookform/resolvers": "^5.2.1",
+    "ioredis": "^5.8.2",
+    "mysql2": "^3.15.3",
+    "qrcode": "^1.5.4",
+    "react-hook-form": "^7.62.0",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
     "@types/node": "^20",
@@ -31,6 +42,10 @@
     "eslint-config-next": "14.0.4",
     "postcss": "^8",
     "tailwindcss": "^3.3.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "@playwright/test": "^1.55.0",
+    "@vitest/coverage-v8": "^3.2.4",
+    "tsx": "^4.20.3",
+    "vitest": "^3.2.4"
   }
 }
